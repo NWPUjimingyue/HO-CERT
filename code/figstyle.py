@@ -118,7 +118,7 @@ def panel_cell(fig, ax, s, dx=-0.035, dy=0.012, fs=8.5):
 
 
 # ---- standard layout shared by all result figures: two equal panels per row, fixed absolute margins ----
-STD = dict(left=0.60, right=0.64, gap=0.96, top=0.30, bottom=0.46, vgap=0.62, h=1.72)
+STD = dict(left=0.60, right=0.64, gap=0.96, top=0.28, bottom=0.36, vgap=0.56, h=1.52)
 STD_W = (DOUBLE - STD['left'] - STD['right'] - STD['gap']) / 2       # panel width (in), identical in every figure
 
 
