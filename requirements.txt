@@ -1,0 +1,6 @@
+numpy
+scipy
+networkx
+matplotlib
+numba        # exp/expT_review.py only
+pandapower   # convert_realgrids.py only
