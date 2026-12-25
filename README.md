@@ -49,7 +49,7 @@ Requirements: Python 3.10 or later with NumPy, SciPy, NetworkX and Matplotlib; p
 The six figures of the Elsevier version are drawn by the scripts of the same names in `plots/elsevier/` and stored in `figures/elsevier/`.
 
 `exp/expT_review.py` holds the experiments added for the TCAS-I version (certified bounds for every load bus, step-size check,
-worst-case waveforms, delay-aware index, monotonicity test, remaining IEEE 118 onsets, settled flows of the non-reciprocal
+worst-case waveforms, comparison with a scalar certificate and static criteria, delay-aware index, monotonicity test, remaining IEEE 118 onsets, settled flows of the non-reciprocal
 layer). It needs Numba. Run it as `python code/exp/expT_review.py PART`; the parts are listed in its header.
 
 Colors: `figstyle.py` defines the palette (deep blue, crimson, ochre, black). Single-hue red and blue maps encode counts and gains, and a blue-grey-red map encodes signed changes. Markers and dash patterns keep all series distinguishable in greyscale.

@@ -8,6 +8,7 @@ Usage: python expT_review.py PART [ARGS]
   mono          monotonicity of the trip event in the amplitude (IEEE 39)
   sim118        simulated onsets for the remaining load buses of IEEE 118
   struct        settled flows of H and Pi against the gain (non-reciprocal layer), all grids
+  scalar        scalar small-gain certificate and static onset criteria against the vector certificate, all grids (needs the bounds files)
 """
 import os, sys, time
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -143,3 +144,33 @@ if PART == 'struct':
               '| median |dF_H(40)|/|dF(0)| int', np.median(r[cls == 0][sig[cls == 0]]).round(3), 'limit err H at 1000', np.abs(F['H'][-1] - Finf).max().round(4), 'Pi', np.abs(F['Pi'][-1] - Finf).max().round(4), 'relieved H1000', np.mean((np.abs(F['H'][-1]) / np.abs(F['H'][0]))[cls == 0][sig[cls == 0]] < 1).round(3))
         for q, v in dict(ks=ks, F_H=F['H'], F_Pi=F['Pi'], Finf=Finf, cls=cls, vt=vt, buses=np.array(bs)).items(): out[f'{name}_{q}'] = v
     save('expT_struct', **out)
+if PART == 'scalar':
+    class Scalar(LinearAnalysis):
+        """One radius for all edges: r > A max|y1| + max_e [Gamma R(r 1)]_e, with the same Gamma, remainder and timers."""
+        def barrier(self, Aamp, maxit=5000, cap=3.0):
+            p = Aamp * np.abs(self.y1).max(); r = p; ga, gb = self.GQa.sum(1), self.GQb.sum(1)
+            for _ in range(maxit):
+                n = p + np.max(ga * r * r + gb * r ** 3)
+                if not np.isfinite(n) or n > cap: return False, None, None
+                if abs(n - r) <= 1e-13 * (1 + r): r = n; break
+                r = n
+            else: return False, None, None
+            r = r * (1 + 1e-6) + 1e-12; err = ga * r * r + gb * r ** 3
+            return (True, np.full(self.Psi.shape[0], r), err) if p + err.max() < r else (False, None, None)
+    out = {}
+    for name in ('case39', 'case118', 'gb29', 'pegase89'):
+        ref = load(f'expT_bounds_{name}'); c = setup(name); cl, H = pasch_setup(c); w = np.ones(len(H)); N = c['N']; dt = DT[name]; ok = ~c['radial']
+        mm = c['margin'][ok].min(); mp, mn = c['C'] - c['F0'], c['C'] + c['F0']; dec = np.exp(-dt / 0.5); res = np.full((len(ref['cases']), len(ref['kappas']), 4), np.nan)
+        for j, k in enumerate(ref['kappas']):
+            LA = Scalar(c, H, w, k, 'H', T=8.0 if name == 'case39' else 6.0, dt=dt); LA.gamma(); L, _ = stiffness(c, H, w, k, 'H')
+            Mx = np.block([[L, c['D'][:, None]], [np.ones((1, N)), np.zeros((1, 1))]])
+            for i, (b, sg) in enumerate(ref['cases']):
+                p = np.zeros(N); p[int(b)] = sg; LA.unit_response(p, Ta); f = np.ascontiguousarray(LA.f1); lo, hi = 0.0, ref['A_lin'][i, j]
+                for _ in range(16):
+                    m = 0.5 * (lo + hi); e = LA.eta(m)
+                    if e is not None and not fast.timer_trips(f, c['F0'], c['C'], e, m, 1.0, tau_p, dt, dec): lo = m
+                    else: hi = m
+                e = LA.eta(ref['A_lin'][i, j]); dF = c['K'] * np.cos(c['Delta0']) * (c['Inc'] @ np.linalg.solve(Mx, np.r_[p, 0])[:N])
+                res[i, j] = lo, np.nan if e is None else e[ok].max() / mm, 1 / np.max(np.maximum(f / mp, -f / mn)[:, ok]), 1 / np.max(np.maximum(dF / mp, -dF / mn)[ok])
+        out[name] = res; print('scalar', name, 'A_lo scalar/vector med', np.round(np.median(res[..., 0] / ref['A_lo'], 0), 3), 'max', (res[..., 0] / ref['A_lo']).max(), 'gamma<1', (res[..., 1] < 1).sum(), 'vector', (ref['gamma'] < 1).sum(), f'{time.time() - t0:.0f}s', flush=True)
+    save('expT_scalar', columns=np.array(['A_lo_scalar', 'gamma_scalar', 'A_first_overload', 'A_qs']), **out)
